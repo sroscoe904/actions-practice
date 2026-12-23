@@ -1,23 +1,32 @@
 name: Deploy Infrastructure with Terraform 
 
+# Triggers to make the workflow run
 on:
+  # run workflow on push to main branch
   push:
     branches:
       - main
+  # manually trigger workflow from GitHub website
   workflow_dispatch:
 
+
+# What is GitHub Actions allowed to do to the repo? (read contents only)
 permissions:
   contents: read
 
 jobs:
+  # check code and generate the execution plan for Terraform
   plan:
+    # the name of the job and the OS of the runner that will execute the job
     name: Terraform Plan
     runs-on: ubuntu-24.04
 
     steps:
+      # copy our repo code to the runner
       - name: Checkout
         uses: actions/checkout@v7
 
+      # set aws credentials   
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
@@ -25,23 +34,29 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
 
+      # install terraform 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: latest
 
+      #check terraform code and all folders for formatting
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
 
+      # initialize terraform and download required providers
       - name: Terraform Init
         run: terraform init -input=false
 
+      # validate .tf files 
       - name: Terraform Validate
         run: terraform validate
 
+      # generate execution plan and save it to a file called tfplan
       - name: Terraform Plan
         run: terraform plan -input=false -no-color -out=tfplan
 
+      # save artifacts to GitHub so the next runner/job can use them
       - name: Upload Plan
         uses: actions/upload-artifact@v7
         with:
@@ -50,10 +65,15 @@ jobs:
             tfplan
             .terraform.lock.hcl
           retention-days: 1
-
+  
+  #################### Ideally actions makes a PR for a manual approval #####################        
+  
+  
+  # deploys our infrastructure with terraform
   apply:
     name: Terraform Apply
     runs-on: ubuntu-24.04
+    # don't run this job in parallel, wait for the plan job to finish and pass before running this job
     needs: plan
 
     steps:
@@ -72,6 +92,7 @@ jobs:
         with:
           terraform_version: latest
 
+      # downloads the artifacts generated from the previous job 
       - name: Download Plan
         uses: actions/download-artifact@v7
         with:
@@ -81,5 +102,6 @@ jobs:
       - name: Terraform Init
         run: terraform init -input=false
 
+      # deploy infrastructure with the previously made execution plan
       - name: Terraform Apply
         run: terraform apply -input=false -no-color tfplan
