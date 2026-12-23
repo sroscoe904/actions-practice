@@ -8,7 +8,7 @@ terraform {
     }
   }
 
-# edit bucket and region with your own values
+  # edit bucket and region with your own values
   backend "s3" {
     bucket       = "sroscoeterraformbucket"
     key          = "actions/state"
